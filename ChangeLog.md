@@ -1,5 +1,59 @@
 # NewLife.Office 版本更新记录
 
+## v1.6.2026.1201 (2026-12-01)
+
+### 表格数据分析（ExcelDataFrame）
+- **分析 API**：新增 `ExcelDataFrame` 表格分析能力，支持筛选、派生列、多键分组汇总、表间关联（`Merge`）、透视（`Pivot`/`Melt`）、Top-N 与滚动均值/滚动求和，AI 生成代码可直接做数据分析，无需 Python
+- **CSV 桥接**：新增 `CsvDocument` 与 `ExcelDataFrame.FromCsv/ToCsv`，CSV 能像工作簿一样被分析、被工具链识别
+- **统计函数**：新增分类交叉表 `Crosstab`、Pearson 相关系数矩阵 `CorrelationMatrix` 与时间重采样 `Resample`（按时间桶聚合）
+- **易用性**：行内类型化取值 `GetValue`/`Number`/`Text` 与链式调用简化，补齐与 pandas 的能力边界说明
+- **修复**：CSV 中超过 15 位的整数按文本保留，避免精度丢失；文本提取的数值改用固定区域格式化，避免区域差异导致小数点错位
+
+### Word 编辑与构建 API
+- **编辑底座**：新增 `BeginEdit` 语义化编辑模式（段落/单元格增删改自动同步多节结构），保存时自检并保留未建模元素
+- **构建 API**：新增 `AddHeading`/`AddTable`/`AddPageBreak`/`AddSection` 等文档构建接口，以及 `Length` 长度单位换算类型
+- **查找替换**：新增跨 Run 的正则查找替换 `FindRegex`/`ReplaceRegex`，匹配片段保留首个 Run 的格式
+- **图片与域**：新增 `AddPicture`/`AddPictureBase64` 图片插入（自然尺寸探测与部件补齐），以及通用域与目录 API（`AddField`/`AddTableOfContents`，支持 updateFields）
+- **批注/样式/修订**：新增批注读写、`WordStyles` 样式对象读写、修订写入与页脚页码域 `AddPageNumber`
+- **多节排版**：支持各节独立页眉页脚；Markdown 导出支持页眉页脚与图片落地选项；新增静态目录与多级列表
+- **结构快照**：新增 `DocxOutline` 文档结构快照，输出面向 Agent 的块级 JSON
+
+### AI / Agent 与工具链
+- **统一工具层**：新增 Word/Excel/PPT/PDF 四格式 AI 操作接口与统一工具层，读快照 + 补丁编辑，失败整批不落盘
+- **MCP 服务**：新增零依赖 MCP stdio 服务端（`office mcp`），暴露 `read_outline`/`apply_patch`/`xlsx_search` 等工具
+- **JSON 补丁**：新增 `DocxPatch`/`JsonLite`，CLI `apply` 命令整批校验，失败不写文件
+- **CLI 分发**：支持安装为 .NET 全局工具与单文件分发，命令名统一为 `office`；新增 `read` 命令读取文档结构；相对路径按工作目录解析；修订与失败告警可输出
+
+### 安全与健壮性
+- **加密与签名**：PDF 签名回填真实 ByteRange 并写入 messageDigest，PDF AES-128/AES-256 对齐 ISO 32000-2 R6；Word 加密改为 ECMA-376 Agile（AES-256 + HMAC），可被标准工具解密
+- **注入防护**：修复 XSS 与注入类问题，统一 BIFF8 XF 布局
+- **不可信输入**：加固不可信文档解析（正则超时、JSON 深度限制），损坏/截断输入不再挂起
+- **规范校验**：新增 PPTX/XLSX 输出包规范校验用例，修正图表、媒体声明、切片器与线程批注部件结构及元素顺序
+
+### 兼容性修复
+- **PDF**：按 ToUnicode CMap 还原字形编码，修正真实 PDF 文本提取；补齐页数上限与内容识别复位；修复转义与编码问题
+- **Excel**：修复 `core.xml` 命名空间声明在子元素时 Excel 无法解析；xls 写回改为输出 xlsx 并给出说明；修复 `SetCellFormat` 先写数据后设样式完全失效
+- **Word**：修复多节首节页眉页脚回读、重建模式图片关系丢失、超链接 rPr 重复输出与 `titlePg` 元素顺序；节起始类型归一为 `nextPage`
+- **PPT**：修复形状/文本框 bodyPr 保真（回读 TextAutoFit、写入 spAutoFit）、占位符与 PDF 资源继承
+- **补丁编辑**：编辑前清除元素级 RawXml 兜底并回传告警，修复真实文档修订的三处静默丢失
+- **Markdown**：图片文件名带源文档前缀，提取失败原因写入 `LastError`
+- **本地化**：运行时消息改为英文源文并登记词条，修复多语言门禁失败并补齐安全加固词条
+
+### 平台与工程
+- **目标框架**：主库目标框架新增 `net11.0`
+- **CI**：GitHub Actions 升级到最新主版本，消除 Node.js 20 弃用告警；NuGet 发布改用 Trusted Publishing（OIDC，保留密钥兜底）；修复龙芯用例与移动端工作流
+- **测试**：新增跨库互操作门禁与固件、MCP 协议用例、文件句柄释放与深层嵌套健壮性用例，当前 1728 项测试全部通过
+
+### 依赖更新
+- **NewLife.Core**：升级至 12.1.2026.1201（正式版）
+- **NewLife.UnitTest**：升级至 1.2.2026.1201（正式版，移除 beta 预发布引用）
+- **SkiaSharp**：渲染扩展升级至 4.158.0（正式版）
+- **System.Text.Encoding.CodePages**：升级至 11.0.0（正式版）
+- **Microsoft.SourceLink.GitHub**：升级至 11.0.100（正式版）
+- **测试工程**：NPOI 2.8.1、Microsoft.NET.Test.Sdk 18.12.0、Microsoft.Extensions.DependencyInjection 11.0.0、DocumentFormat.OpenXml 3.5.1、xunit 2.9.3、BenchmarkDotNet 0.15.8
+
+---
+
 ## v1.5.2026.1024 (2026-10-24)
 
 ### 多语言本地化（31 种语言）

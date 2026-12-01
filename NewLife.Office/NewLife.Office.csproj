@@ -5,7 +5,7 @@
     <Description>Office automation library supporting read/write, template filling and format conversion for Excel (xlsx/xls), Word (docx/doc), PowerPoint (pptx/ppt), PDF, Markdown, RTF, ODS, Email (eml/msg), iCalendar, vCard, EPUB and XPS, with zero external dependencies and an MIT license.</Description>
     <Company>新生命开发团队</Company>
     <Copyright>©2002-2026 NewLife</Copyright>
-    <VersionPrefix>1.5</VersionPrefix>
+    <VersionPrefix>1.6</VersionPrefix>
     <VersionSuffix>$([System.DateTime]::Now.ToString(`yyyy.MMdd`))</VersionSuffix>
     <Version>$(VersionPrefix).$(VersionSuffix)</Version>
     <FileVersion>$(Version)</FileVersion>
@@ -33,8 +33,8 @@
     <PackageIcon>leaf.png</PackageIcon>
     <RepositoryUrl>https://github.com/NewLifeX/NewLife.Office</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageTags>新生命团队;X组件;NewLife;Office;Excel;Word;PowerPoint;PDF;Markdown;Localization;AOT;$(AssemblyName)</PackageTags>
-    <PackageReleaseNotes>新增 31 种语言运行时本地化（异常消息、文档输出标签与程序集元数据，共 130 条词条）；主库扩展 net8.0/net10.0 目标框架并完成 NativeAOT 兼容改造，新增 23 场景 AOT 冒烟与多平台 CI 矩阵；Word 支持样式表注入与表格默认内边距/垂直居中；Excel 支持默认字体、货币与千分位显示格式；PPT 支持主题字体与图表主题色；修复 PDF 对象流/CJK 元数据、Markdown 紧凑列表与真实文档往返兼容问题</PackageReleaseNotes>
+    <PackageTags>新生命团队;X组件;NewLife;Office;Excel;Word;PowerPoint;PDF;Markdown;CSV;DataFrame;DataAnalysis;Localization;AOT;$(AssemblyName)</PackageTags>
+    <PackageReleaseNotes>新增 ExcelDataFrame 表格分析（筛选/分组汇总/关联/透视/交叉表/相关系数/重采样/滚动统计）与 CSV 桥接；新增 Word 编辑底座与构建 API（图片、批注、样式、修订、域与目录、多节页眉页脚）；新增四格式 AI 操作接口与统一工具层；加固不可信文档解析并修复 XSS/注入类问题；PDF 加密与签名对齐标准，修复 PDF ToUnicode、XLSX core.xml 命名空间、SetCellFormat 生效等兼容问题；目标框架新增 net11.0</PackageReleaseNotes>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
@@ -44,14 +44,14 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.400">
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.100">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="NewLife.Core" Version="12.0.2026.1024" />
+    <PackageReference Include="NewLife.Core" Version="12.1.2026.1201" />
   </ItemGroup>
 
   <ItemGroup>
