@@ -121,6 +121,30 @@ office mcp
 > 各格式錨點與補丁指令見 [MCP 與 Agent 接入](Doc/MCP与Agent接入.md)。
 
 
+AI 生成的 C# 程式碼可用 `ExcelDataFrame` 完成資料清理、衍生欄、多鍵彙總、表間關聯、樞紐、Top-N 與滾動統計，無需 Python 執行環境：
+
+```csharp
+using System;
+using NewLife.Office.Excel;
+using static NewLife.Office.Excel.AggregateSpec;
+
+using var reader = new ExcelReader("sales.xlsx");
+var document = reader.ReadExcel();
+var summary = ExcelDataFrame.FromWorksheet(document.GetSheet("Sales"))
+    .Where(row => row.Number("Sales") > 0)
+    .DropMissing("Region", "Sales")
+    .AddColumn("TaxIncluded", row => row.Number("Sales") * 1.13)
+    .GroupBy("Region", "Month")
+    .Aggregate(
+        Sum("Sales", "TotalSales"),
+        Average("TaxIncluded", "AverageTaxIncluded"));
+
+document.Worksheets.Add(summary.ToWorksheet("Summary"));
+document.Save("sales-summary.xlsx");
+```
+
+> 此 API 在記憶體中處理表格資料，不計算 Excel 公式。較大檔案請使用串流讀取器。
+
 ### Excel 寫入與讀取
 
 ```csharp

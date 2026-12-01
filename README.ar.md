@@ -122,6 +122,30 @@ office mcp
 > انظر مراسي وعمليات الرقعة لكل صيغة: [تكامل MCP والوكلاء](Doc/MCP与Agent接入.md).
 
 
+يمكن لكود C# الذي يولده الذكاء الاصطناعي استخدام `ExcelDataFrame` لتنظيف البيانات والأعمدة المشتقة والتجميع متعدد المفاتيح والربط والجداول المحورية وTop-N والإحصاءات المتحركة دون الحاجة إلى بيئة Python:
+
+```csharp
+using System;
+using NewLife.Office.Excel;
+using static NewLife.Office.Excel.AggregateSpec;
+
+using var reader = new ExcelReader("sales.xlsx");
+var document = reader.ReadExcel();
+var summary = ExcelDataFrame.FromWorksheet(document.GetSheet("Sales"))
+    .Where(row => row.Number("Sales") > 0)
+    .DropMissing("Region", "Sales")
+    .AddColumn("TaxIncluded", row => row.Number("Sales") * 1.13)
+    .GroupBy("Region", "Month")
+    .Aggregate(
+        Sum("Sales", "TotalSales"),
+        Average("TaxIncluded", "AverageTaxIncluded"));
+
+document.Worksheets.Add(summary.ToWorksheet("Summary"));
+document.Save("sales-summary.xlsx");
+```
+
+> تعالج هذه الواجهة بيانات الجدول في الذاكرة ولا تحسب صيغ Excel. للملفات الأكبر استخدم القارئ المتدفق.
+
 ### كتابة وقراءة Excel
 
 ```csharp

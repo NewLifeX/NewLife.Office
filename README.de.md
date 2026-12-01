@@ -121,6 +121,30 @@ office mcp
 > Anker und Patch-Befehle je Format: [MCP- und Agent-Integration](Doc/MCP与Agent接入.md).
 
 
+Von KI erzeugter C#-Code kann `ExcelDataFrame` für Datenbereinigung, abgeleitete Spalten, Aggregation über mehrere Schlüssel, Joins, Pivotierung, Top-N und gleitende Statistiken nutzen, ohne eine Python-Laufzeit:
+
+```csharp
+using System;
+using NewLife.Office.Excel;
+using static NewLife.Office.Excel.AggregateSpec;
+
+using var reader = new ExcelReader("sales.xlsx");
+var document = reader.ReadExcel();
+var summary = ExcelDataFrame.FromWorksheet(document.GetSheet("Sales"))
+    .Where(row => row.Number("Sales") > 0)
+    .DropMissing("Region", "Sales")
+    .AddColumn("TaxIncluded", row => row.Number("Sales") * 1.13)
+    .GroupBy("Region", "Month")
+    .Aggregate(
+        Sum("Sales", "TotalSales"),
+        Average("TaxIncluded", "AverageTaxIncluded"));
+
+document.Worksheets.Add(summary.ToWorksheet("Summary"));
+document.Save("sales-summary.xlsx");
+```
+
+> Diese API verarbeitet die Tabellendaten im Arbeitsspeicher und berechnet keine Excel-Formeln. Für größere Dateien den Streaming-Reader verwenden.
+
 ### Excel schreiben und lesen
 
 ```csharp

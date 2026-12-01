@@ -121,6 +121,30 @@ office mcp
 > 형식별 앵커와 패치 작업: [MCP 및 에이전트 연동](Doc/MCP与Agent接入.md).
 
 
+AI가 생성한 C# 코드는 `ExcelDataFrame`으로 데이터 정리, 파생 열, 다중 키 집계, 조인, 피벗, Top-N, 이동 통계를 Python 런타임 없이 수행할 수 있습니다:
+
+```csharp
+using System;
+using NewLife.Office.Excel;
+using static NewLife.Office.Excel.AggregateSpec;
+
+using var reader = new ExcelReader("sales.xlsx");
+var document = reader.ReadExcel();
+var summary = ExcelDataFrame.FromWorksheet(document.GetSheet("Sales"))
+    .Where(row => row.Number("Sales") > 0)
+    .DropMissing("Region", "Sales")
+    .AddColumn("TaxIncluded", row => row.Number("Sales") * 1.13)
+    .GroupBy("Region", "Month")
+    .Aggregate(
+        Sum("Sales", "TotalSales"),
+        Average("TaxIncluded", "AverageTaxIncluded"));
+
+document.Worksheets.Add(summary.ToWorksheet("Summary"));
+document.Save("sales-summary.xlsx");
+```
+
+> 이 API는 표 데이터를 메모리에서 처리하며 Excel 수식을 계산하지 않습니다. 더 큰 파일에는 스트리밍 판독기를 사용하세요.
+
 ### Excel 쓰기와 읽기
 
 ```csharp

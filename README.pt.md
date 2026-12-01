@@ -121,6 +121,30 @@ office mcp
 > Âncoras e operações de patch por formato: [Integração MCP e agentes](Doc/MCP与Agent接入.md).
 
 
+O código C# gerado por IA pode usar `ExcelDataFrame` para limpeza de dados, colunas derivadas, agregação multicritério, junções, tabela dinâmica, Top-N e estatísticas móveis sem um runtime Python:
+
+```csharp
+using System;
+using NewLife.Office.Excel;
+using static NewLife.Office.Excel.AggregateSpec;
+
+using var reader = new ExcelReader("sales.xlsx");
+var document = reader.ReadExcel();
+var summary = ExcelDataFrame.FromWorksheet(document.GetSheet("Sales"))
+    .Where(row => row.Number("Sales") > 0)
+    .DropMissing("Region", "Sales")
+    .AddColumn("TaxIncluded", row => row.Number("Sales") * 1.13)
+    .GroupBy("Region", "Month")
+    .Aggregate(
+        Sum("Sales", "TotalSales"),
+        Average("TaxIncluded", "AverageTaxIncluded"));
+
+document.Worksheets.Add(summary.ToWorksheet("Summary"));
+document.Save("sales-summary.xlsx");
+```
+
+> Esta API processa os dados da tabela em memória e não calcula fórmulas do Excel. Para arquivos maiores, use o leitor em streaming.
+
 ### Escrita e leitura de Excel
 
 ```csharp

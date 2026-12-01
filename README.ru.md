@@ -121,6 +121,30 @@ office mcp
 > Якоря и операции патча по форматам: [Интеграция с MCP и агентами](Doc/MCP与Agent接入.md).
 
 
+Сгенерированный ИИ C#-код может использовать `ExcelDataFrame` для очистки данных, вычисляемых столбцов, агрегации по нескольким ключам, объединений, сводных таблиц, Top-N и скользящей статистики без среды выполнения Python:
+
+```csharp
+using System;
+using NewLife.Office.Excel;
+using static NewLife.Office.Excel.AggregateSpec;
+
+using var reader = new ExcelReader("sales.xlsx");
+var document = reader.ReadExcel();
+var summary = ExcelDataFrame.FromWorksheet(document.GetSheet("Sales"))
+    .Where(row => row.Number("Sales") > 0)
+    .DropMissing("Region", "Sales")
+    .AddColumn("TaxIncluded", row => row.Number("Sales") * 1.13)
+    .GroupBy("Region", "Month")
+    .Aggregate(
+        Sum("Sales", "TotalSales"),
+        Average("TaxIncluded", "AverageTaxIncluded"));
+
+document.Worksheets.Add(summary.ToWorksheet("Summary"));
+document.Save("sales-summary.xlsx");
+```
+
+> Этот API обрабатывает табличные данные в памяти и не вычисляет формулы Excel. Для больших файлов используйте потоковый читатель.
+
 ### Запись и чтение Excel
 
 ```csharp

@@ -121,6 +121,30 @@ office mcp
 > 形式ごとのアンカーとパッチ操作：[MCP とエージェント連携](Doc/MCP与Agent接入.md)。
 
 
+AI が生成した C# コードは `ExcelDataFrame` でデータのクレンジング、派生列、複数キーの集計、結合、ピボット、Top-N、移動統計を Python ランタイムなしで行えます：
+
+```csharp
+using System;
+using NewLife.Office.Excel;
+using static NewLife.Office.Excel.AggregateSpec;
+
+using var reader = new ExcelReader("sales.xlsx");
+var document = reader.ReadExcel();
+var summary = ExcelDataFrame.FromWorksheet(document.GetSheet("Sales"))
+    .Where(row => row.Number("Sales") > 0)
+    .DropMissing("Region", "Sales")
+    .AddColumn("TaxIncluded", row => row.Number("Sales") * 1.13)
+    .GroupBy("Region", "Month")
+    .Aggregate(
+        Sum("Sales", "TotalSales"),
+        Average("TaxIncluded", "AverageTaxIncluded"));
+
+document.Worksheets.Add(summary.ToWorksheet("Summary"));
+document.Save("sales-summary.xlsx");
+```
+
+> この API は表データをメモリ上で処理し、Excel の数式は計算しません。大きいファイルにはストリーミングリーダーを使用してください。
+
 ### Excel 書き込みと読み取り
 
 ```csharp
