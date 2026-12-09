@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net462;netstandard2.0;netstandard2.1</TargetFrameworks>
+    <TargetFrameworks>net462;netstandard2.0;netstandard2.1;net8.0</TargetFrameworks>
     <AssemblyTitle>Office Document Rendering Extension</AssemblyTitle>
-    <Description>Rendering extension for NewLife.Office, providing document page to image rendering, image processing, watermark overlay and QR code generation, powered by SkiaSharp for cross-platform 2D graphics.</Description>
+    <Description>Rendering extension for NewLife.Office, providing document page to image rendering, image processing, watermark overlay and QR code generation, powered by NewLife.Imaging for pure managed cross-platform 2D graphics.</Description>
     <Company>新生命开发团队</Company>
     <Copyright>©2002-2026 NewLife</Copyright>
     <VersionPrefix>1.0</VersionPrefix>
@@ -24,14 +24,14 @@
 
   <PropertyGroup>
     <PackageId>$(AssemblyName)</PackageId>
-    <PackageDescription>Rendering extension for NewLife.Office, providing document page to image rendering, image processing, watermark overlay and QR code generation, powered by SkiaSharp for cross-platform 2D graphics. NewLife.Office 的渲染扩展包，提供文档页面→图片渲染、图片处理、水印叠加、二维码生成等功能。依赖 SkiaSharp 实现跨平台 2D 图形渲染。</PackageDescription>
+    <PackageDescription>Rendering extension for NewLife.Office, providing document page to image rendering, image processing, watermark overlay and QR code generation, powered by NewLife.Imaging for pure managed cross-platform 2D graphics. NewLife.Office 的渲染扩展包，提供文档页面→图片渲染、图片处理、水印叠加、二维码生成等功能。依赖 NewLife.Imaging 实现纯托管跨平台 2D 图形渲染。</PackageDescription>
     <Authors>$(Company)</Authors>
     <PackageProjectUrl>https://github.com/NewLifeX/NewLife.Office</PackageProjectUrl>
     <PackageIcon>leaf.png</PackageIcon>
     <RepositoryUrl>https://github.com/NewLifeX/NewLife.Office</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageTags>新生命团队;X组件;NewLife;$(AssemblyName);Office;Rendering;PDF;Word;PPT;Markdown;Image;SkiaSharp;Localization</PackageTags>
-    <PackageReleaseNotes>依赖升级至 SkiaSharp 4.158.0、NewLife.Core 12.1、System.Text.Encoding.CodePages 11.0 正式版；同步主包 1.6 的本地化词条与文档输出标签</PackageReleaseNotes>
+    <PackageTags>新生命团队;X组件;NewLife;$(AssemblyName);Office;Rendering;PDF;Word;PPT;Markdown;Image;Imaging;Localization;AOT</PackageTags>
+    <PackageReleaseNotes>渲染底层由 SkiaSharp 切换为 NewLife.Imaging 纯托管实现，去除原生依赖并支持 NativeAOT；新增 net8.0 目标；TextRenderer/QrCodeRenderer 颜色参数改为 ImageColor</PackageReleaseNotes>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
@@ -40,16 +40,21 @@
     <PackageReadmeFile>README.nuget.md</PackageReadmeFile>
   </PropertyGroup>
 
+  <!-- net8+ 对齐主包策略：启用 AOT/裁剪分析器，守住纯托管渲染管线的 NativeAOT 兼容性 -->
+  <PropertyGroup Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0'))">
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
   <ItemGroup>
-    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.100">
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="SkiaSharp" Version="4.158.0" />
+    <PackageReference Include="NewLife.Imaging" Version="1.0.2026.1202" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net462'">
-    <PackageReference Include="System.Text.Encoding.CodePages" Version="11.0.0" />
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>

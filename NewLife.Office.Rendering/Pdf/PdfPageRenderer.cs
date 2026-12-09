@@ -2,15 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using NewLife.Imaging;
+using NewLife.Imaging.Drawing;
+using NewLife.Imaging.Rendering;
 using NewLife.Office.Pdf;
-using SkiaSharp;
 
 namespace NewLife.Office.Rendering.Pdf;
 
 /// <summary>PDF 页面渲染器（单页）</summary>
 /// <remarks>
-/// 核心渲染管线：读取 PDF 页面内容流 → 解析操作符 → 执行图形状态机 → SkiaSharp Canvas 绘制。
-/// 支持文本（Tj/TJ）、路径（m/l/re/S/f）、图片（Do/Image XObject）、颜色（G/g/RG/rg）等常用操作符。
+/// 核心渲染管线：读取 PDF 页面内容流 → 解析操作符 → 执行图形状态机 → NewLife.Imaging 渲染画布绘制。
+/// 支持文本（Tj/TJ）、路径（m/l/re/S/f）、颜色（G/g/RG/rg）等常用操作符。
 /// </remarks>
 internal sealed class PdfPageRenderer
 {
@@ -18,9 +20,8 @@ internal sealed class PdfPageRenderer
     private Byte[] _data = [];
     private PdfXRefTable _xref = null!;
     private PdfGraphicsState _state = null!;
-    private SKCanvas _canvas = null!;
+    private RenderCanvas _canvas = null!;
     private PdfFontMapper _fontMapper = null!;
-    private readonly Encoding _latin1 = Encoding.GetEncoding(28591);
     #endregion
 
     #region 渲染入口
@@ -28,118 +29,41 @@ internal sealed class PdfPageRenderer
     /// <param name="data">PDF 原始字节</param>
     /// <param name="xref">交叉引用表</param>
     /// <param name="pageIndex">页面索引（0-based）</param>
-    /// <param name="canvas">SkiaSharp 画布</param>
+    /// <param name="canvas">渲染画布</param>
     /// <param name="width">画布宽度</param>
     /// <param name="height">画布高度</param>
     /// <param name="dpi">分辨率（DPI）</param>
-    public void Render(Byte[] data, PdfXRefTable xref, Int32 pageIndex, SKCanvas canvas, Int32 width, Int32 height, Int32 dpi)
+    public void Render(Byte[] data, PdfXRefTable xref, Int32 pageIndex, RenderCanvas canvas, Int32 width, Int32 height, Int32 dpi)
     {
         _data = data;
         _xref = xref;
         _canvas = canvas;
         _fontMapper = new PdfFontMapper();
 
+        var scale = dpi / 72f;
         _state = new PdfGraphicsState
         {
             PageHeight = height,
-            PageMatrix = SKMatrix.CreateScaleTranslation(dpi / 72f, dpi / 72f, 0, 0),
+            PageMatrix = ImageMatrix.CreateScale(scale, scale),
+            CTM = ImageMatrix.CreateScale(scale, scale),
         };
 
-        canvas.Clear(SKColors.White);
+        canvas.Clear(ImageColor.White);
 
         // 获取页面对象号并读取内容流
-        var pageObjNums = GetPageObjectNumbers();
+        var pageObjNums = PdfPageContentLocator.GetPageObjectNumbers(_data);
         if (pageIndex >= pageObjNums.Count) return;
 
         var objNum = pageObjNums[pageIndex];
         var pageObj = PdfObjectParser.ReadObject(_data, _xref, objNum);
         if (pageObj is not DictObj pageDictObj) return;
 
-        var contentsData = GetPageContents(pageDictObj.Value);
-        if (contentsData != null && contentsData.Length > 0)
-        {
-            var contentStream = new PdfContentStream(contentsData);
-            ExecuteOperators(contentStream.Operators);
-        }
+        var contentStream = new PdfContentStream(_data, pageIndex);
+        if (contentStream.Operators.Count > 0) ExecuteOperators(contentStream.Operators);
     }
     #endregion
 
-    #region 页面对象号与内容流
-    private List<Int32> GetPageObjectNumbers()
-    {
-        var result = new List<Int32>();
-        var text = _latin1.GetString(_data);
-        var pos = 0;
-        while (true)
-        {
-            var found = text.IndexOf("/Type", pos, StringComparison.Ordinal);
-            if (found < 0) break;
-
-            var afterType = text.IndexOf("/Page", found, StringComparison.Ordinal);
-            if (afterType >= 0 && afterType - found < 80)
-            {
-                var objStart = text.LastIndexOf("obj", found);
-                if (objStart >= 0)
-                {
-                    // 对象定义形如 "5 0 obj"，从 obj 前回溯对象号；obj 前可能有空格（如 "5 0 obj"）
-                    var numStart = objStart - 1;
-                    // 跳过 obj 前的空白
-                    while (numStart >= 0 && Char.IsWhiteSpace(text[numStart])) numStart--;
-                    // 回退数字（对象号）
-                    while (numStart >= 0 && Char.IsDigit(text[numStart])) numStart--;
-                    numStart++;
-                    // 防御：obj 前必须存在对象号（numStart < objStart），否则 Substring 负长度崩溃
-                    if (objStart > numStart)
-                    {
-                        var numStr = text.Substring(numStart, objStart - numStart - 1).Trim();
-                        if (Int32.TryParse(numStr, out var num) && !result.Contains(num))
-                            result.Add(num);
-                    }
-                }
-                pos = afterType + 5;
-            }
-            else
-            {
-                pos = found + 5;
-            }
-        }
-        return result;
-    }
-
-    private Byte[]? GetPageContents(PdfDict pageDict)
-    {
-        if (!pageDict.TryGetValue("Contents", out var contentsVal)) return null;
-        if (contentsVal is Ref contentsRef)
-            return GetStreamData(contentsRef.ObjNum);
-        if (contentsVal is PdfArray contentsArr)
-        {
-            var result = new List<Byte>();
-            foreach (var item in contentsArr.Items)
-            {
-                if (item is Ref r)
-                {
-                    var part = GetStreamData(r.ObjNum);
-                    if (part != null) result.AddRange(part);
-                }
-            }
-            return result.Count > 0 ? result.ToArray() : null;
-        }
-        return null;
-    }
-
-    private Byte[]? GetStreamData(Int32 objNum)
-    {
-        var obj = PdfObjectParser.ReadObject(_data, _xref, objNum);
-        if (obj is DictObj dictObj && dictObj.Value.TryGetValue("_stream", out var streamVal))
-        {
-            if (streamVal is PdfString ps)
-                return System.Text.Encoding.GetEncoding(28591).GetBytes(ps.Value);
-            var rawObj = (Object)streamVal;
-            if (rawObj is Byte[] sb)
-                return sb;
-        }
-        return null;
-    }
+#region 页面对象号与内容流
     #endregion
 
     #region 操作符执行
@@ -196,7 +120,7 @@ internal sealed class PdfPageRenderer
             case "m": Op_m(op); break;
             case "l": Op_l(op); break;
             case "re": Op_re(op); break;
-            case "h": break; // 闭合路径
+            case "h": Op_h(); break;
 
             // ──── 路径绘制 ────
             case "S": Op_S(); break;
@@ -243,8 +167,8 @@ internal sealed class PdfPageRenderer
         var e = ToFloat(op.Operands[4]);
         var f = ToFloat(op.Operands[5]);
 
-        var m = new SKMatrix { ScaleX = a, SkewX = c, TransX = e, SkewY = b, ScaleY = d, TransY = f, Persp2 = 1 };
-        _state.CTM = _state.CTM.PreConcat(m);
+        var m = new ImageMatrix(a, b, c, d, e, f);
+        _state.CTM = m.Multiply(_state.CTM);
     }
 
     private void Op_w(Operator op) { if (op.Operands.Count > 0) _state.LineWidth = ToFloat(op.Operands[0]); }
@@ -254,9 +178,9 @@ internal sealed class PdfPageRenderer
         {
             _state.LineCap = (Int32)ToFloat(op.Operands[0]) switch
             {
-                1 => SKStrokeCap.Round,
-                2 => SKStrokeCap.Square,
-                _ => SKStrokeCap.Butt,
+                1 => RenderLineCap.Round,
+                2 => RenderLineCap.Square,
+                _ => RenderLineCap.Butt,
             };
         }
     }
@@ -266,9 +190,9 @@ internal sealed class PdfPageRenderer
         {
             _state.LineJoin = (Int32)ToFloat(op.Operands[0]) switch
             {
-                1 => SKStrokeJoin.Round,
-                2 => SKStrokeJoin.Bevel,
-                _ => SKStrokeJoin.Miter,
+                1 => RenderLineJoin.Round,
+                2 => RenderLineJoin.Bevel,
+                _ => RenderLineJoin.Miter,
             };
         }
     }
@@ -277,24 +201,22 @@ internal sealed class PdfPageRenderer
     private void Op_d(Operator op)
     {
         if (op.Operands.Count < 2) return;
-        var arrIdx = 0;
         // 操作数结构：[[dashArray] dashPhase]
         var dashCount = op.Operands.Count - 1;
         _state.DashPattern = new Single[dashCount];
         for (var i = 0; i < dashCount; i++)
             _state.DashPattern[i] = ToFloat(op.Operands[i]);
         _state.DashPhase = ToFloat(op.Operands[^1]);
-        arrIdx++;
     }
     #endregion
 
     #region 操作符实现 - 颜色
-    private void Op_G(Operator op)  { var g = ToByte(op.Operands[0]); _state.StrokeColor = new SKColor(g, g, g); }
-    private void Op_g(Operator op)  { var g = ToByte(op.Operands[0]); _state.FillColor = new SKColor(g, g, g); }
-    private void Op_RG(Operator op) { if (op.Operands.Count >= 3) _state.StrokeColor = new SKColor(ToByte(op.Operands[0]), ToByte(op.Operands[1]), ToByte(op.Operands[2])); }
-    private void Op_rg(Operator op) { if (op.Operands.Count >= 3) _state.FillColor = new SKColor(ToByte(op.Operands[0]), ToByte(op.Operands[1]), ToByte(op.Operands[2])); }
-    private void Op_K(Operator op) { if (op.Operands.Count >= 4) { var r = (Byte)(255 * (1 - ToFloat(op.Operands[0])) * (1 - ToFloat(op.Operands[3]))); var g = (Byte)(255 * (1 - ToFloat(op.Operands[1])) * (1 - ToFloat(op.Operands[3]))); var b = (Byte)(255 * (1 - ToFloat(op.Operands[2])) * (1 - ToFloat(op.Operands[3]))); _state.StrokeColor = new SKColor(r, g, b); } }
-    private void Op_k(Operator op) { if (op.Operands.Count >= 4) { var r = (Byte)(255 * (1 - ToFloat(op.Operands[0])) * (1 - ToFloat(op.Operands[3]))); var g = (Byte)(255 * (1 - ToFloat(op.Operands[1])) * (1 - ToFloat(op.Operands[3]))); var b = (Byte)(255 * (1 - ToFloat(op.Operands[2])) * (1 - ToFloat(op.Operands[3]))); _state.FillColor = new SKColor(r, g, b); } }
+    private void Op_G(Operator op)  { var g = ToByte(op.Operands[0]); _state.StrokeColor = new ImageColor(g, g, g); }
+    private void Op_g(Operator op)  { var g = ToByte(op.Operands[0]); _state.FillColor = new ImageColor(g, g, g); }
+    private void Op_RG(Operator op) { if (op.Operands.Count >= 3) _state.StrokeColor = new ImageColor(ToByte(op.Operands[0]), ToByte(op.Operands[1]), ToByte(op.Operands[2])); }
+    private void Op_rg(Operator op) { if (op.Operands.Count >= 3) _state.FillColor = new ImageColor(ToByte(op.Operands[0]), ToByte(op.Operands[1]), ToByte(op.Operands[2])); }
+    private void Op_K(Operator op) { if (op.Operands.Count >= 4) { var r = (Byte)(255 * (1 - ToFloat(op.Operands[0])) * (1 - ToFloat(op.Operands[3]))); var g = (Byte)(255 * (1 - ToFloat(op.Operands[1])) * (1 - ToFloat(op.Operands[3]))); var b = (Byte)(255 * (1 - ToFloat(op.Operands[2])) * (1 - ToFloat(op.Operands[3]))); _state.StrokeColor = new ImageColor(r, g, b); } }
+    private void Op_k(Operator op) { if (op.Operands.Count >= 4) { var r = (Byte)(255 * (1 - ToFloat(op.Operands[0])) * (1 - ToFloat(op.Operands[3]))); var g = (Byte)(255 * (1 - ToFloat(op.Operands[1])) * (1 - ToFloat(op.Operands[3]))); var b = (Byte)(255 * (1 - ToFloat(op.Operands[2])) * (1 - ToFloat(op.Operands[3]))); _state.FillColor = new ImageColor(r, g, b); } }
     #endregion
 
     #region 操作符实现 - 文本
@@ -310,8 +232,8 @@ internal sealed class PdfPageRenderer
         if (op.Operands.Count < 2) return;
         var tx = ToFloat(op.Operands[0]);
         var ty = ToFloat(op.Operands[1]);
-        var m = SKMatrix.CreateTranslation(tx, ty);
-        _state.TextLineMatrix = _state.TextLineMatrix.PreConcat(m);
+        var m = ImageMatrix.CreateTranslation(tx, ty);
+        _state.TextLineMatrix = m.Multiply(_state.TextLineMatrix);
         _state.TextMatrix = _state.TextLineMatrix;
     }
 
@@ -331,14 +253,14 @@ internal sealed class PdfPageRenderer
         var d = ToFloat(op.Operands[3]);
         var e = ToFloat(op.Operands[4]);
         var f = ToFloat(op.Operands[5]);
-        _state.TextMatrix = new SKMatrix { ScaleX = a, SkewX = c, TransX = e, SkewY = b, ScaleY = d, TransY = f, Persp2 = 1 };
+        _state.TextMatrix = new ImageMatrix(a, b, c, d, e, f);
         _state.TextLineMatrix = _state.TextMatrix;
     }
 
     private void Op_Tstar()
     {
-        var m = SKMatrix.CreateTranslation(0, -_state.Leading);
-        _state.TextLineMatrix = _state.TextLineMatrix.PreConcat(m);
+        var m = ImageMatrix.CreateTranslation(0, -_state.Leading);
+        _state.TextLineMatrix = m.Multiply(_state.TextLineMatrix);
         _state.TextMatrix = _state.TextLineMatrix;
     }
 
@@ -377,27 +299,17 @@ internal sealed class PdfPageRenderer
         {
             DrawText(str);
         }
+        else if (element is PdfTextOperand textOperand)
+        {
+            ProcessTJElement(textOperand.Value);
+        }
         else
         {
-            // PdfTextOperand（internal 类型）或数值调整
-            var type = element.GetType();
-            if (type.Name == "PdfTextOperand")
+            var adjust = ToFloat(element);
+            if (adjust < 0)
             {
-                var valProp = type.GetProperty("Value");
-                if (valProp != null)
-                {
-                    var inner = valProp.GetValue(element);
-                    if (inner != null) ProcessTJElement(inner);
-                }
-            }
-            else
-            {
-                var adjust = ToFloat(element);
-                if (adjust < 0)
-                {
-                    var m = SKMatrix.CreateTranslation(-adjust * _state.FontSize / 1000f, 0);
-                    _state.TextMatrix = _state.TextMatrix.PreConcat(m);
-                }
+                var m = ImageMatrix.CreateTranslation(-adjust * _state.FontSize / 1000f, 0);
+                _state.TextMatrix = m.Multiply(_state.TextMatrix);
             }
         }
     }
@@ -415,18 +327,18 @@ internal sealed class PdfPageRenderer
     private void Op_m(Operator op)
     {
         if (op.Operands.Count < 2) return;
-        _state.CurrentPath ??= new SKPath();
         var x = ToFloat(op.Operands[0]);
         var y = _state.ToDeviceY(ToFloat(op.Operands[1]));
+        _state.CurrentPath ??= new ImagePath();
         _state.CurrentPath.MoveTo(x, y);
     }
 
     private void Op_l(Operator op)
     {
         if (op.Operands.Count < 2) return;
-        _state.CurrentPath ??= new SKPath();
         var x = ToFloat(op.Operands[0]);
         var y = _state.ToDeviceY(ToFloat(op.Operands[1]));
+        _state.CurrentPath ??= new ImagePath();
         _state.CurrentPath.LineTo(x, y);
     }
 
@@ -437,10 +349,11 @@ internal sealed class PdfPageRenderer
         var y = _state.ToDeviceY(ToFloat(op.Operands[1]));
         var w = ToFloat(op.Operands[2]);
         var h = ToFloat(op.Operands[3]);
-        _state.CurrentPath ??= new SKPath();
-        _state.CurrentPath.AddRect(new SKRect(x, y - h, x + w, y));
+        _state.CurrentPath ??= new ImagePath();
+        _state.CurrentPath.AddRectangle(x, y - h, w, h);
     }
 
+    private void Op_h() { _state.CurrentPath?.Close(); }
     private void Op_S() { StrokePath(); }
     private void Op_s() { _state.CurrentPath?.Close(); StrokePath(); }
     private void Op_f() { FillPath(); }
@@ -450,25 +363,41 @@ internal sealed class PdfPageRenderer
     #endregion
 
     #region 绘制辅助
+    private RenderPaint BuildPaint(Boolean stroke)
+    {
+        var paint = new RenderPaint
+        {
+            Color = stroke ? _state.StrokeColor : _state.FillColor,
+            Style = stroke ? RenderPaintStyle.Stroke : RenderPaintStyle.Fill,
+            AntiAlias = true,
+        };
+
+        if (stroke)
+        {
+            paint.StrokeWidth = _state.LineWidth;
+            paint.StrokeCap = _state.LineCap;
+            paint.StrokeJoin = _state.LineJoin;
+            paint.MiterLimit = _state.MiterLimit;
+            paint.DashArray = _state.DashPattern;
+            paint.DashPhase = _state.DashPhase;
+        }
+
+        return paint;
+    }
+
     private void DrawText(String text)
     {
         if (String.IsNullOrEmpty(_state.FontKey)) return;
 
-        var typeface = _fontMapper.GetTypeface(_state.FontKey!, _state.FontKey, null);
-        var pos = _state.GetTextPosition();
+        var font = _fontMapper.GetFont(_state.FontKey!, _state.FontKey, _state.FontSize, text);
+        var (x, y) = _state.GetTextPosition();
+        var paint = new RenderPaint { Color = _state.FillColor, AntiAlias = true };
 
-        using var font = new SKFont(typeface, _state.FontSize, 1, 0);
-        using var paint = new SKPaint
-        {
-            IsAntialias = true,
-            Color = _state.FillColor,
-        };
+        _canvas.DrawText(text, x, y, font, paint);
 
-        _canvas.DrawText(text, pos.X, pos.Y, font, paint);
-
-        var advance = font.MeasureText(text, paint) + _state.CharSpacing * _state.FontSize / 1000f;
-        var m = SKMatrix.CreateTranslation(advance, 0);
-        _state.TextMatrix = _state.TextMatrix.PreConcat(m);
+        var advance = _canvas.MeasureText(text, font) + _state.CharSpacing * _state.FontSize / 1000f;
+        var m = ImageMatrix.CreateTranslation(advance, 0);
+        _state.TextMatrix = m.Multiply(_state.TextMatrix);
     }
 
     private void StrokePath()
@@ -476,16 +405,7 @@ internal sealed class PdfPageRenderer
         var path = _state.CurrentPath;
         if (path == null) return;
 
-        using var paint = new SKPaint
-        {
-            Style = SKPaintStyle.Stroke, Color = _state.StrokeColor,
-            StrokeWidth = _state.LineWidth, StrokeCap = _state.LineCap,
-            StrokeJoin = _state.LineJoin, StrokeMiter = _state.MiterLimit, IsAntialias = true,
-        };
-        if (_state.DashPattern != null)
-            paint.PathEffect = SKPathEffect.CreateDash(_state.DashPattern, _state.DashPhase);
-
-        _canvas.DrawPath(path, paint);
+        _canvas.DrawPath(path, BuildPaint(true));
         _state.CurrentPath = null;
     }
 
@@ -494,8 +414,7 @@ internal sealed class PdfPageRenderer
         var path = _state.CurrentPath;
         if (path == null) return;
 
-        using var paint = new SKPaint { Style = SKPaintStyle.Fill, Color = _state.FillColor, IsAntialias = true };
-        _canvas.DrawPath(path, paint);
+        _canvas.FillPath(path, BuildPaint(false));
     }
     #endregion
 
@@ -512,17 +431,7 @@ internal sealed class PdfPageRenderer
     private static String GetStringValue(Object value)
     {
         if (value is String s) return s;
-        // PdfTextOperand 是 internal 类型，通过反射获取 Value
-        var type = value.GetType();
-        if (type.Name == "PdfTextOperand")
-        {
-            var valProp = type.GetProperty("Value");
-            if (valProp != null)
-            {
-                var inner = valProp.GetValue(value);
-                if (inner != null) return GetStringValue(inner);
-            }
-        }
+        if (value is PdfTextOperand operand) return operand.Value;
         return value.ToString() ?? String.Empty;
     }
     #endregion

@@ -1,4 +1,5 @@
-using SkiaSharp;
+using NewLife.Imaging.Drawing;
+using NewLife.Imaging.Rendering;
 
 namespace NewLife.Office.Rendering.Pdf;
 
@@ -8,16 +9,16 @@ internal sealed class PdfGraphicsState
 {
     #region 矩阵
     /// <summary>当前变换矩阵 (CTM)，从用户空间到设备空间</summary>
-    public SKMatrix CTM { get; set; } = SKMatrix.Identity;
+    public ImageMatrix CTM { get; set; } = ImageMatrix.Identity;
 
     /// <summary>文本矩阵</summary>
-    public SKMatrix TextMatrix { get; set; } = SKMatrix.Identity;
+    public ImageMatrix TextMatrix { get; set; } = ImageMatrix.Identity;
 
     /// <summary>文本行矩阵（文本行起始位置）</summary>
-    public SKMatrix TextLineMatrix { get; set; } = SKMatrix.Identity;
+    public ImageMatrix TextLineMatrix { get; set; } = ImageMatrix.Identity;
 
     /// <summary>初始 CTM（页面缩放+翻转 Y）</summary>
-    public SKMatrix PageMatrix { get; set; } = SKMatrix.Identity;
+    public ImageMatrix PageMatrix { get; set; } = ImageMatrix.Identity;
     #endregion
 
     #region 文本状态
@@ -47,11 +48,11 @@ internal sealed class PdfGraphicsState
     #endregion
 
     #region 颜色
-    /// <summary>填充色（缓存为 SKColor）</summary>
-    public SKColor FillColor { get; set; } = SKColors.Black;
+    /// <summary>填充色</summary>
+    public ImageColor FillColor { get; set; } = ImageColor.Black;
 
     /// <summary>描边色</summary>
-    public SKColor StrokeColor { get; set; } = SKColors.Black;
+    public ImageColor StrokeColor { get; set; } = ImageColor.Black;
     #endregion
 
     #region 图形状态
@@ -59,10 +60,10 @@ internal sealed class PdfGraphicsState
     public Single LineWidth { get; set; } = 1f;
 
     /// <summary>线帽样式</summary>
-    public SKStrokeCap LineCap { get; set; } = SKStrokeCap.Butt;
+    public RenderLineCap LineCap { get; set; } = RenderLineCap.Butt;
 
     /// <summary>线连接样式</summary>
-    public SKStrokeJoin LineJoin { get; set; } = SKStrokeJoin.Miter;
+    public RenderLineJoin LineJoin { get; set; } = RenderLineJoin.Miter;
 
     /// <summary>斜接限制</summary>
     public Single MiterLimit { get; set; } = 10f;
@@ -74,7 +75,7 @@ internal sealed class PdfGraphicsState
     public Single DashPhase { get; set; }
 
     /// <summary>当前路径</summary>
-    public SKPath? CurrentPath { get; set; }
+    public ImagePath? CurrentPath { get; set; }
 
     /// <summary>文本位置（用于 BT 块内定位）</summary>
     public Single TextX { get; set; }
@@ -91,19 +92,18 @@ internal sealed class PdfGraphicsState
     public Single ToDeviceY(Single pdfY) => PageHeight - pdfY;
 
     /// <summary>获取文本绘制位置（已翻转 Y）</summary>
-    public SKPoint GetTextPosition()
+    public (Single X, Single Y) GetTextPosition()
     {
         var tm = TextMatrix;
-        return new SKPoint(tm.TransX, ToDeviceY(tm.TransY));
+        return (tm.OffsetX, ToDeviceY(tm.OffsetY));
     }
     #endregion
 
     #region 克隆
-    /// <summary>深拷贝当前状态（用于 q 操作符保存）</summary>
+    /// <summary>深拷贝当前状态（用于 q 操作符保存），路径对象本身按引用共享</summary>
     public PdfGraphicsState Clone()
     {
         var clone = (PdfGraphicsState)MemberwiseClone();
-        clone.CurrentPath = CurrentPath != null ? new SKPath(CurrentPath) : null;
         if (DashPattern != null)
         {
             clone.DashPattern = new Single[DashPattern.Length];

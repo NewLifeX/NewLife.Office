@@ -1,137 +1,84 @@
-using SkiaSharp;
+using NewLife.Imaging.Fonts;
+using NewLife.Imaging.Rendering;
+using NewLife.Office.Rendering.Imaging;
 
 namespace NewLife.Office.Rendering.Pdf;
 
-/// <summary>PDF 字体到 SkiaSharp 字体的映射器</summary>
+/// <summary>PDF 字体到渲染字体的映射器</summary>
 /// <remarks>
-/// 维护 PDF 字体名 → SKTypeface 的映射表。
-/// 映射策略：
-///   1. 标准 14 字体 → 系统对应字体（如 Helvetica → sans-serif）
-///   2. 系统已安装字体（按名称匹配）
-///   3. 通用回退字体
-///   4. CJK 中文回退字体链
+/// 纯托管渲染引擎不查询系统字体族名，映射策略调整为：
+///   1. 嵌入字体（TrueType 轮廓）优先
+///   2. 按 BaseFont 名称在扫描到的字体文件中匹配族名
+///   3. 回退到首个可用 TrueType 字体，最终回退到内置位图字形
 /// </remarks>
 internal sealed class PdfFontMapper
 {
-    private readonly Dictionary<String, SKTypeface> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<String, RenderFont> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<String, Byte[]> _embedded = new(StringComparer.OrdinalIgnoreCase);
 
-    // 标准 PDF 14 字体 → 系统字体映射
-    private static readonly Dictionary<String, String> Standard14Map = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>为页面预置嵌入字体字节（来自 PDF 字体字典）</summary>
+    /// <param name="fontKey">PDF 字体名（如 "F1"）</param>
+    /// <param name="fontData">嵌入字体字节</param>
+    public void SetEmbeddedFont(String fontKey, Byte[]? fontData)
     {
-        ["Helvetica"] = "sans-serif",
-        ["Helvetica-Bold"] = "sans-serif",
-        ["Helvetica-Oblique"] = "sans-serif",
-        ["Helvetica-BoldOblique"] = "sans-serif",
-        ["Times-Roman"] = "serif",
-        ["Times-Bold"] = "serif",
-        ["Times-Italic"] = "serif",
-        ["Times-BoldItalic"] = "serif",
-        ["Courier"] = "monospace",
-        ["Courier-Bold"] = "monospace",
-        ["Courier-Oblique"] = "monospace",
-        ["Courier-BoldOblique"] = "monospace",
-        ["Symbol"] = "serif",
-        ["ZapfDingbats"] = "serif",
-    };
+        if (String.IsNullOrEmpty(fontKey)) return;
 
-    // CJK 中文字体回退链（按优先级排列）
-    private static readonly String[] CjkFallbackFonts =
-    {
-        "Microsoft YaHei",
-        "SimSun",
-        "SimHei",
-        "Noto Sans CJK SC",
-        "WenQuanYi Micro Hei",
-        "WenQuanYi Zen Hei",
-        "Source Han Sans SC",
-        "STSong",
-        "FangSong",
-        "KaiTi",
-        "sans-serif",
-    };
-
-    // 缓存 CJK typeface（懒加载）
-    private SKTypeface? _cjkTypeface;
-    private Boolean _cjkSearched;
-
-    /// <summary>获取或创建指定 PDF 字体对应的 SKTypeface</summary>
-    /// <param name="pdfFontName">PDF 字体名（如 "F1" 或 "Helvetica"）</param>
-    /// <param name="baseFontName">BaseFont 名称（来自 PDF 字体字典）</param>
-    /// <param name="fontData">嵌入字体字节（可为 null）</param>
-    /// <returns>SKTypeface，不会返回 null</returns>
-    public SKTypeface GetTypeface(String pdfFontName, String? baseFontName, Byte[]? fontData)
-    {
-        // 优先走缓存
-        if (_cache.TryGetValue(pdfFontName, out var cached))
-            return cached;
-
-        SKTypeface? tf = null;
-
-        // 1. 嵌入字体优先
         if (fontData != null && fontData.Length > 0)
-        {
-            tf = SKTypeface.FromData(SKData.CreateCopy(fontData));
-            if (tf != null)
-            {
-                _cache[pdfFontName] = tf;
-                return tf;
-            }
-        }
-
-        // 2. 标准 14 字体映射
-        var mappedName = baseFontName ?? pdfFontName;
-        if (Standard14Map.TryGetValue(mappedName, out var systemName))
-        {
-            tf = SKTypeface.FromFamilyName(systemName);
-        }
-
-        // 3. 直接用 PDF 字体名查找系统字体
-        if (tf == null)
-            tf = SKTypeface.FromFamilyName(mappedName);
-
-        // 4. 去掉连字符后缀重试（如 "Helvetica-Bold" → "Helvetica"）
-        if (tf == null && mappedName.Contains('-'))
-        {
-            var shortName = mappedName[..mappedName.LastIndexOf('-')];
-            tf = SKTypeface.FromFamilyName(shortName);
-        }
-
-        // 5. CJK 回退
-        if (tf == null)
-            tf = GetCjkTypeface();
-
-        // 6. 终极回退
-        if (tf == null)
-            tf = SKTypeface.Default;
-
-        _cache[pdfFontName] = tf;
-        return tf;
+            _embedded[fontKey] = fontData;
     }
 
-    /// <summary>获取 CJK 中文字体</summary>
-    private SKTypeface GetCjkTypeface()
+    /// <summary>获取或创建指定 PDF 字体对应的渲染字体</summary>
+    /// <param name="pdfFontName">PDF 字体名（如 "F1" 或 "Helvetica"）</param>
+    /// <param name="baseFontName">BaseFont 名称（来自 PDF 字体字典）</param>
+    /// <param name="size">字号（像素）</param>
+    /// <param name="text">待绘制文本，用于挑选字形覆盖最全的字体</param>
+    /// <returns>渲染字体，不会返回 null</returns>
+    public RenderFont GetFont(String pdfFontName, String? baseFontName, Single size, String? text = null)
     {
-        if (_cjkSearched) return _cjkTypeface ?? SKTypeface.Default;
-        _cjkSearched = true;
+        var key = $"{pdfFontName}|{baseFontName}|{size}";
+        if (text == null && _cache.TryGetValue(key, out var cached)) return cached;
 
-        foreach (var fontName in CjkFallbackFonts)
+        RenderFont? font = null;
+
+        // 1. 嵌入字体优先
+        if (_embedded.TryGetValue(pdfFontName, out var fontData) && fontData.Length > 0)
+            font = TryLoadEmbedded(fontData, size);
+
+        // 2. 优先挑选完整覆盖待绘制文本的字体，避免命中只含符号的字体文件
+        font = RenderingFontProvider.FindCoveringFont(text, size);
+
+        // 3. 按 BaseFont 名称匹配已扫描字体
+        font ??= RenderingFontProvider.GetFont(baseFontName, size, text);
+
+        // 4. 任意可用字体
+        font ??= RenderingFontProvider.GetFont(null, size);
+
+        if (font == null) throw new InvalidOperationException(Localization.Translate("No usable font is available for rendering."));
+
+        var result = font;
+        if (text == null) _cache[key] = result;
+        return result;
+    }
+
+    private static RenderFont? TryLoadEmbedded(Byte[] fontData, Single size)
+    {
+        try
         {
-            var tf = SKTypeface.FromFamilyName(fontName);
-            if (tf != null)
-            {
-                _cjkTypeface = tf;
-                return tf;
-            }
+            var ttf = TrueTypeFont.Load(fontData);
+            return ttf.HasOutlines ? new RenderFont(ttf, size) : null;
         }
-
-        return SKTypeface.Default;
+        catch
+        {
+            return null;
+        }
     }
 
     /// <summary>判断是否为 CJK 字体名</summary>
     public static Boolean IsCjkFont(String? baseFontName)
     {
-        if (String.IsNullOrEmpty(baseFontName)) return false;
-        var upper = baseFontName.ToUpperInvariant();
+        if (baseFontName.IsNullOrEmpty()) return false;
+
+        var upper = baseFontName!.ToUpperInvariant();
         return upper.Contains("CJK") || upper.Contains("SONG") ||
                upper.Contains("HEI") || upper.Contains("MING") ||
                upper.Contains("GOTHIC") || upper.Contains("MINCHO") ||
