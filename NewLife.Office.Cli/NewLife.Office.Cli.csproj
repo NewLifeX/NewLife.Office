@@ -37,7 +37,7 @@
 
   <ItemGroup>
     <PackageReference Include="NewLife.Core" Version="12.1.2026.1201" />
-    <PackageReference Include="System.Text.Encoding.CodePages" Version="11.0.0" />
+    <PackageReference Include="System.Text.Encoding.CodePages" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>
