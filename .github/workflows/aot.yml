@@ -39,6 +39,7 @@ jobs:
         dotnet build NewLife.Office/NewLife.Office.csproj -f net8.0 -c Release -warnaserror:IL2026,IL2046,IL2057,IL2060,IL2067,IL2070,IL2071,IL2072,IL2075,IL2090,IL2091,IL2093,IL2095,IL2098,IL2111,IL3000,IL3002,IL3050
         dotnet build NewLife.Office/NewLife.Office.csproj -f net10.0 -c Release -warnaserror:IL2026,IL2046,IL2057,IL2060,IL2067,IL2070,IL2071,IL2072,IL2075,IL2090,IL2091,IL2093,IL2095,IL2098,IL2111,IL3000,IL3002,IL3050
         dotnet build NewLife.Office/NewLife.Office.csproj -f net11.0 -c Release -warnaserror:IL2026,IL2046,IL2057,IL2060,IL2067,IL2070,IL2071,IL2072,IL2075,IL2090,IL2091,IL2093,IL2095,IL2098,IL2111,IL3000,IL3002,IL3050
+        dotnet build NewLife.Office.Rendering/NewLife.Office.Rendering.csproj -f net8.0 -c Release -warnaserror:IL2026,IL2046,IL2057,IL2060,IL2067,IL2070,IL2071,IL2072,IL2075,IL2090,IL2091,IL2093,IL2095,IL2098,IL2111,IL3000,IL3002,IL3050
 
   # NativeAOT 冒烟矩阵：同一 AotSmoke 工程先跑 JIT 基线（对照），再原生发布运行 NativeAOT 产物；
   # ILC 发布告警（warning ILxxxx）必须为 0。win-arm64 / macOS 双架构为观察期，稳定全绿后转阻断。

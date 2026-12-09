@@ -516,6 +516,61 @@ Run("24.CSV 导入导出与工具路由", () =>
     return okFrame && okRoundTrip && okTools;
 });
 
+// 25. 渲染扩展：PDF 文字 → 图片、文字 → 图片、二维码 → 图片（纯托管渲染管线，无原生依赖）
+Run("25.Rendering 渲染扩展 PDF/文字/二维码", () =>
+{
+    using var ms = new MemoryStream();
+    using (var writer = new PdfWriter())
+    {
+        writer.BeginPage();
+        writer.DrawText("Hello Rendering 123", 56, 760, 18);
+        writer.EndPage();
+        writer.Save(ms);
+    }
+
+    var pdfPng = NewLife.Office.Rendering.Pdf.PdfRenderer.RenderPage(ms.ToArray(), 0, 96);
+    var pdfFrame = NewLife.Imaging.Codecs.ImageCodecs.Decode(pdfPng, NewLife.Imaging.PixelFormat.Gray8);
+    var pdfInk = 0;
+    foreach (var b in pdfFrame.GetPixelSpan()) if (b < 128) pdfInk++;
+
+    var textPng = NewLife.Office.Rendering.Imaging.TextRenderer.Render("Hello Rendering\n第二行中文", fontSize: 20, width: 300,
+        backColor: NewLife.Imaging.Drawing.ImageColor.White);
+    var textFrame = NewLife.Imaging.Codecs.ImageCodecs.Decode(textPng, NewLife.Imaging.PixelFormat.Gray8);
+    var textInk = 0;
+    foreach (var b in textFrame.GetPixelSpan()) if (b < 128) textInk++;
+
+    var qrPng = NewLife.Office.Rendering.Imaging.QrCodeRenderer.RenderStyled("https://newlifex.com", size: 160,
+        foreColor: NewLife.Imaging.Drawing.ImageColor.Blue);
+    var qrFrame = NewLife.Imaging.Codecs.ImageCodecs.Decode(qrPng, NewLife.Imaging.PixelFormat.Rgba32);
+
+    var pdfPath = PathOf("smoke-render.pdf");
+    File.WriteAllBytes(pdfPath, ms.ToArray());
+    var thumb = NewLife.Office.Rendering.Pdf.PdfRenderer.RenderThumbnails(pdfPath, cols: 1, thumbWidth: 60, dpi: 72);
+
+    return pdfInk > 50 && textInk > 100 && qrFrame.Width == 160 && qrFrame.Height == 160 && thumb.Length > 0;
+});
+
+// 26. 渲染扩展：图片工具（缩放/裁剪/旋转/水印/格式转换）
+Run("26.Rendering 图片工具", () =>
+{
+    var frame = new NewLife.Imaging.ImageFrame(60, 30, NewLife.Imaging.PixelFormat.Rgba32);
+    new NewLife.Imaging.Rendering.RenderCanvas(frame).Clear(NewLife.Imaging.Drawing.ImageColor.Blue);
+    var png = NewLife.Imaging.Codecs.ImageCodecs.Encode(frame, "png");
+
+    var resized = NewLife.Office.Rendering.Imaging.ImageHelper.Resize(png, 30, 30);
+    var cropped = NewLife.Office.Rendering.Imaging.ImageHelper.Crop(png, 0, 0, 20, 10);
+    var rotated = NewLife.Office.Rendering.Imaging.ImageHelper.Rotate(png, 90);
+    var watermark = NewLife.Office.Rendering.Imaging.ImageHelper.AddTextWatermark(png, "水印", 12, 0.5f);
+    var bmp = NewLife.Office.Rendering.Imaging.ImageHelper.Convert(png, NewLife.Office.Rendering.Imaging.ImageFormat.Bmp);
+
+    NewLife.Imaging.Codecs.ImageCodecs.TryReadInfo(resized, out var ri);
+    NewLife.Imaging.Codecs.ImageCodecs.TryReadInfo(cropped, out var ci);
+    NewLife.Imaging.Codecs.ImageCodecs.TryReadInfo(rotated, out var ti);
+
+    return ri.Width == 30 && ri.Height == 15 && ci.Width == 20 && ci.Height == 10 && ti.Width == 30 && ti.Height == 60
+        && watermark.Length > 0 && bmp.Length > 2 && bmp[0] == (Byte)'B' && bmp[1] == (Byte)'M';
+});
+
 Console.WriteLine();
 if (failures.Count > 0)
 {

@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\NewLife.Office\NewLife.Office.csproj" />
+    <ProjectReference Include="..\NewLife.Office.Rendering\NewLife.Office.Rendering.csproj" />
   </ItemGroup>
 
 </Project>
