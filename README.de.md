@@ -63,7 +63,7 @@ NuGet: NewLife.Office (Render-Erweiterungspaket: NewLife.Office.Rendering)
 | **vCard** | ✅ | ✅ | — | — | — | RFC 6350 .vcf, vCard 3.0/4.0 |
 | **EPUB** | ✅ | ✅ | — | — | — | EPUB 2/3, OPF/Nav/Kapitel/Cover |
 | **XPS** | ✅ | ✅ | — | — | — | ZIP+XML, Glyphs-Textauszug, Mehrseiten-Schreiben, Bilder, Metadaten |
-| **Rendering** | — | — | — | — | ✅ | Separates Paket (SkiaSharp): PDF/Word/PPT/Markdown → Bilder |
+| **Rendering** | — | — | — | — | ✅ | Separates Paket (NewLife.Imaging): PDF/Word/PPT/Markdown → Bilder |
 
 ## Schnellstart
 

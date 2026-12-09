@@ -63,7 +63,7 @@ NuGet: NewLife.Office（レンダリング拡張パッケージ: NewLife.Office.
 | **vCard** | ✅ | ✅ | — | — | — | RFC 6350 .vcf、vCard 3.0/4.0 |
 | **EPUB** | ✅ | ✅ | — | — | — | EPUB 2/3、OPF/Nav/章/表紙 |
 | **XPS** | ✅ | ✅ | — | — | — | ZIP+XML、Glyphs テキスト抽出/複数ページ書き込み/画像/メタデータ |
-| **Rendering** | — | — | — | — | ✅ | 独立パッケージ（SkiaSharp）: PDF/Word/PPT/Markdown → 画像 |
+| **Rendering** | — | — | — | — | ✅ | 独立パッケージ（NewLife.Imaging）: PDF/Word/PPT/Markdown → 画像 |
 
 ## クイックスタート
 

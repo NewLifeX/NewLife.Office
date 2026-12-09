@@ -61,7 +61,7 @@ NuGet: NewLife.Office (حزمة العرض: NewLife.Office.Rendering)
 | **vCard** | ✅ | ✅ | — | — | — | RFC 6350 .vcf، vCard 3.0/4.0 |
 | **EPUB** | ✅ | ✅ | — | — | — | EPUB 2/3، OPF/Nav/الفصول/الغلاف |
 | **XPS** | ✅ | ✅ | — | — | — | ZIP+XML، استخراج نص Glyphs، كتابة متعددة الصفحات، صور، بيانات وصفية |
-| **Rendering** | — | — | — | — | ✅ | حزمة منفصلة (SkiaSharp): PDF/Word/PPT/Markdown → صور |
+| **Rendering** | — | — | — | — | ✅ | حزمة منفصلة (NewLife.Imaging): PDF/Word/PPT/Markdown → صور |
 
 ## البدء السريع
 

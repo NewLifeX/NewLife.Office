@@ -458,7 +458,7 @@
 |--------|---------|------|
 | **SmartArt 创建/编辑** | Aspose / OpenXML（底层） | 不支持 SmartArt 模型，无法生成/修改 SmartArt 图形 |
 | **完整动画时间轴系统** | Aspose（150+ 效果） | 支持进入/强调/退出三类基础动画，缺交互式动画（点击触发）、自定义动画路径、效果库 |
-| **pptx → PNG/JPEG 幻灯片渲染** | Aspose | 需外部渲染库（SkiaSharp 等），与零外部依赖定位冲突 |
+| **pptx → PNG/JPEG 幻灯片渲染** | Aspose | 需额外图形依赖，与零外部依赖定位冲突 |
 | **高保真 PDF 导出** | Aspose | 当前为文本映射级（`PptxPdfConverter` + `LayoutEngine`），非像素级 |
 | **导出 SVG/HTML/XPS/视频** | Aspose | 不计划 |
 | **ODP/FODP 读写** | Aspose | 不计划 |

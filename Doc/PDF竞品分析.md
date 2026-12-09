@@ -142,7 +142,7 @@
 **劣势**：pypdf 对复杂版式与表格提取能力有限；PyMuPDF 为 AGPL-3.0（闭源商用需购买商业许可），且改写能力偏"叠加/遮盖"而非结构化编辑；pdfplumber 只读且偏慢，仅适合机器生成的 PDF。三者都没有结构快照与补丁语义。  
 **亮点**：pypdf 的页级操作、PyMuPDF 的坐标与渲染、pdfplumber 的表格，是 AI 场景中被调用最多的三种能力。
 
-**与 NewLife.Office 对比**：NewLife.Office 是可嵌入 .NET 的 MIT 方案，已具备 xref/内容流解析、文本与坐标提取、表格提取、注释与表单、加密签名、合并拆分；规划 P10 补齐"结构快照 + 文本搜索定位 + 页级/标注补丁 + CLI/MCP"，把三者需要组合使用的能力收进一套 API。渲染仍由 Rendering 扩展包承担（SkiaSharp，MIT）。
+**与 NewLife.Office 对比**：NewLife.Office 是可嵌入 .NET 的 MIT 方案，已具备 xref/内容流解析、文本与坐标提取、表格提取、注释与表单、加密签名、合并拆分；规划 P10 补齐"结构快照 + 文本搜索定位 + 页级/标注补丁 + CLI/MCP"，把三者需要组合使用的能力收进一套 API。渲染仍由 Rendering 扩展包承担（NewLife.Imaging，MIT）。
 
 ---
 
