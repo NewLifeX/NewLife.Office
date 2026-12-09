@@ -8,7 +8,10 @@ using NewLife.Office.Rendering.Pdf;
 using NewLife.Office.Rendering.Ppt;
 using NewLife.Office.Rendering.Word;
 using NewLife.Office.Word;
-using SkiaSharp;
+using NewLife.Imaging.Codecs;
+using NewLife.Imaging.Drawing;
+using NewLife.Imaging.Processing;
+using NewLife.Imaging.Rendering;
 using Xunit;
 
 using XUnitTest.Common;
@@ -104,17 +107,22 @@ public class RenderingTests : IntegrationTestBase
     /// <summary>生成指定尺寸的测试 PNG 图片字节</summary>
     private static Byte[] CreateTestImage(Int32 width, Int32 height)
     {
-        using var bmp = new SKBitmap(width, height);
-        using (var canvas = new SKCanvas(bmp))
-        {
-            canvas.Clear(SKColors.LightGray);
-            using var paint = new SKPaint { Color = SKColors.Blue };
-            canvas.DrawRect(0, 0, width / 2f, height / 2f, paint);
-            using var paint2 = new SKPaint { Color = SKColors.Red };
-            canvas.DrawCircle(width * 0.75f, height * 0.75f, Math.Min(width, height) * 0.2f, paint2);
-        }
-        using var img = SKImage.FromBitmap(bmp);
-        return img.Encode(SKEncodedImageFormat.Png, 100).ToArray();
+        var frame = new NewLife.Imaging.ImageFrame(width, height, NewLife.Imaging.PixelFormat.Rgba32);
+        var canvas = new RenderCanvas(frame);
+        canvas.Clear(new ImageColor(211, 211, 211));
+        canvas.FillRect(0, 0, width / 2f, height / 2f, new RenderPaint { Color = ImageColor.Blue });
+        canvas.FillOval(width * 0.75f, height * 0.75f, Math.Min(width, height) * 0.2f, Math.Min(width, height) * 0.2f,
+            new RenderPaint { Color = ImageColor.Red });
+
+        return ImageCodecs.Encode(frame, "png");
+    }
+
+    /// <summary>解码图片并取得尺寸，作为独立于被测实现的校验路径</summary>
+    private static (Int32 Width, Int32 Height) ReadSize(Byte[] data)
+    {
+        Assert.True(ImageCodecs.TryReadInfo(data, out var info), "无法识别图片头信息");
+
+        return (info.Width, info.Height);
     }
 
     /// <summary>验证 PNG magic bytes</summary>
@@ -281,21 +289,15 @@ public class RenderingTests : IntegrationTestBase
 
         // 保持宽高比：100x50 → 50x25
         var resized = ImageHelper.Resize(img, 50, 25);
-        using (var bmp = SKBitmap.Decode(resized))
-        {
-            Assert.NotNull(bmp);
-            Assert.Equal(50, bmp.Width);
-            Assert.Equal(25, bmp.Height);
-        }
+        var (resizedW, resizedH) = ReadSize(resized);
+        Assert.Equal(50, resizedW);
+        Assert.Equal(25, resizedH);
 
         // 不保持宽高比：100x50 → 40x30（严格拉伸）
         var stretched = ImageHelper.Resize(img, 40, 30, keepAspectRatio: false);
-        using (var bmp = SKBitmap.Decode(stretched))
-        {
-            Assert.NotNull(bmp);
-            Assert.Equal(40, bmp.Width);
-            Assert.Equal(30, bmp.Height);
-        }
+        var (stretchedW, stretchedH) = ReadSize(stretched);
+        Assert.Equal(40, stretchedW);
+        Assert.Equal(30, stretchedH);
     }
 
     [Fact, DisplayName("REN06-01 图片格式转换（PNG→JPEG/WebP/BMP）")]
@@ -315,21 +317,15 @@ public class RenderingTests : IntegrationTestBase
 
         // 裁剪：100x50 中裁 40x20
         var cropped = ImageHelper.Crop(img, 10, 10, 40, 20);
-        using (var bmp = SKBitmap.Decode(cropped))
-        {
-            Assert.NotNull(bmp);
-            Assert.Equal(40, bmp.Width);
-            Assert.Equal(20, bmp.Height);
-        }
+        var (croppedW, croppedH) = ReadSize(cropped);
+        Assert.Equal(40, croppedW);
+        Assert.Equal(20, croppedH);
 
         // 旋转 90°：宽高交换
         var rotated = ImageHelper.Rotate(img, 90);
-        using (var bmp = SKBitmap.Decode(rotated))
-        {
-            Assert.NotNull(bmp);
-            Assert.Equal(50, bmp.Width);
-            Assert.Equal(100, bmp.Height);
-        }
+        var (rotatedW, rotatedH) = ReadSize(rotated);
+        Assert.Equal(50, rotatedW);
+        Assert.Equal(100, rotatedH);
     }
 
     [Fact, DisplayName("REN08-01 文字水印（透明度+居中）")]
@@ -340,10 +336,9 @@ public class RenderingTests : IntegrationTestBase
         AssertPng(watermarked);
 
         // 水印后尺寸不变
-        using var bmp = SKBitmap.Decode(watermarked);
-        Assert.NotNull(bmp);
-        Assert.Equal(120, bmp.Width);
-        Assert.Equal(60, bmp.Height);
+        var (watermarkedW, watermarkedH) = ReadSize(watermarked);
+        Assert.Equal(120, watermarkedW);
+        Assert.Equal(60, watermarkedH);
     }
 
     [Fact, DisplayName("REN09-01 图片叠加（透明度+位置）")]
@@ -360,12 +355,11 @@ public class RenderingTests : IntegrationTestBase
     [Fact, DisplayName("REN10-01 文字渲染为图片（多行+自动换行）")]
     public void Text_RenderToImage()
     {
-        var png = TextRenderer.Render("Hello World\n第二行中文内容", fontSize: 20, width: 400, backColor: SKColors.White);
+        var png = TextRenderer.Render("Hello World\n第二行中文内容", fontSize: 20, width: 400, backColor: ImageColor.White);
         AssertPng(png);
-        using var bmp = SKBitmap.Decode(png);
-        Assert.NotNull(bmp);
-        Assert.Equal(400, bmp.Width);
-        Assert.True(bmp.Height >= 60, "多行文字高度应足够");
+        var (textW, textH) = ReadSize(png);
+        Assert.Equal(400, textW);
+        Assert.True(textH >= 60, "多行文字高度应足够");
     }
 
     [Fact, DisplayName("REN11-01 二维码渲染（默认+定制颜色/尺寸/格式）")]
@@ -376,12 +370,11 @@ public class RenderingTests : IntegrationTestBase
         AssertPng(png);
 
         // 定制：指定尺寸 + 前景色 + JPEG 格式
-        var styled = QrCodeRenderer.RenderStyled("https://newlifex.com", size: 200, format: ImageFormat.Png, foreColor: SKColors.Blue, backColor: SKColors.White);
+        var styled = QrCodeRenderer.RenderStyled("https://newlifex.com", size: 200, format: ImageFormat.Png, foreColor: ImageColor.Blue, backColor: ImageColor.White);
         AssertPng(styled);
-        using var bmp = SKBitmap.Decode(styled);
-        Assert.NotNull(bmp);
-        Assert.Equal(200, bmp.Width);
-        Assert.Equal(200, bmp.Height);
+        var (styledW, styledH) = ReadSize(styled);
+        Assert.Equal(200, styledW);
+        Assert.Equal(200, styledH);
     }
     #endregion
 
@@ -394,10 +387,9 @@ public class RenderingTests : IntegrationTestBase
         AssertPng(thumb);
 
         // 网格尺寸：2 列 × 2 行（4 页）
-        using var bmp = SKBitmap.Decode(thumb);
-        Assert.NotNull(bmp);
-        Assert.True(bmp.Width > 200, "网格宽度应容纳两列");
-        Assert.True(bmp.Height > 150, "网格高度应容纳两行");
+        var (thumbW, thumbH) = ReadSize(thumb);
+        Assert.True(thumbW > 200, "网格宽度应容纳两列");
+        Assert.True(thumbH > 150, "网格高度应容纳两行");
     }
 
     [Fact, DisplayName("REN13-01 综合文档预览（按扩展名路由）")]

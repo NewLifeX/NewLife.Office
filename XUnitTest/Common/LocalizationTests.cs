@@ -59,10 +59,8 @@ public class LocalizationTests
         "The saltValue format in EncryptionInfo is invalid.",
         "Invalid docx file: word/document.xml is missing.",
         "Unsupported file format: {0}",
-        "Scaling failed.",
         "Unable to decode the image data.",
         "Invalid image dimensions.",
-        "Failed to generate the QR code.",
         "Page index {0} is out of range [0, {1}].",
         "Failed to convert Word to PDF.",
         "Error: {0}",
@@ -185,7 +183,7 @@ public class LocalizationTests
         const String title = "Office Automation Library";
         const String description = "Office automation library supporting read/write, template filling and format conversion for Excel (xlsx/xls), Word (docx/doc), PowerPoint (pptx/ppt), PDF, Markdown, RTF, ODS, Email (eml/msg), iCalendar, vCard, EPUB and XPS, with zero external dependencies and an MIT license.";
         const String renderingTitle = "Office Document Rendering Extension";
-        const String renderingDescription = "Rendering extension for NewLife.Office, providing document page to image rendering, image processing, watermark overlay and QR code generation, powered by SkiaSharp for cross-platform 2D graphics.";
+        const String renderingDescription = "Rendering extension for NewLife.Office, providing document page to image rendering, image processing, watermark overlay and QR code generation, powered by NewLife.Imaging for pure managed cross-platform 2D graphics.";
         var saved = Localization.Culture;
         try
         {
