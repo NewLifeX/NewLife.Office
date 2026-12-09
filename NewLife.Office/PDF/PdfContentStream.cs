@@ -35,6 +35,15 @@ public class PdfContentStream
         ParseStream(text);
     }
 
+    /// <summary>从 PDF 全部页面字节构造，按页号从各页内容流解析操作符</summary>
+    /// <param name="pdfBytes">完整 PDF 文件字节</param>
+    /// <param name="pageIndex">页面索引（0 起）</param>
+    public PdfContentStream(Byte[] pdfBytes, Int32 pageIndex)
+    {
+        var data = Office.Pdf.PdfPageContentLocator.GetPageContent(pdfBytes, pageIndex);
+        if (data != null && data.Length > 0) ParseStream(Encoding.GetEncoding(28591).GetString(data));
+    }
+
     /// <summary>空内容流</summary>
     public PdfContentStream() { }
     #endregion
@@ -174,6 +183,16 @@ public class PdfContentStream
                 continue;
             }
 
+            // PDF 名称对象既可能出现在内容流中（/F1），也可能作为操作数（如 /DeviceRGB）
+            if (c == '/')
+            {
+                pos++;
+                var start = pos;
+                while (pos < content.Length && !Char.IsWhiteSpace(content[pos]) && !IsDelimiter(content[pos])) pos++;
+                currentOp.Add("/" + content[start..pos]);
+                continue;
+            }
+
             // 操作符名（字母）
             if (Char.IsLetter(c) || c == '*' || c == '\'')
             {
@@ -190,7 +209,7 @@ public class PdfContentStream
         }
     }
 
-    private static void FlushOp(List<Object> operands, String opName, ref Int32 pos)
+    private void FlushOp(List<Object> operands, String opName, ref Int32 pos)
     {
         // TJ 数组特殊处理：操作数已在列表中以 "[TJ-ARRAY]" 分隔
         var ops = new List<Object>();
@@ -208,7 +227,19 @@ public class PdfContentStream
         // 跳过 TJ（已处理）
         pos += opName.Length;
         operands.Clear();
+
+        // 内容流中的数字带小数点时（如 18.0）会被当作操作符名读入，需还原为数字操作数
+        if (opName.Length > 0 && (Char.IsDigit(opName[0]) || opName[0] == '.' || opName[0] == '-' || opName[0] == '+'))
+        {
+            if (Single.TryParse(opName, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number))
+                operands.Add(number);
+            return;
+        }
+
+        Operators.Add(new Operator { Name = opName, Operands = ops });
     }
+
+    private static Boolean IsDelimiter(Char c) => c is '(' or ')' or '<' or '>' or '[' or ']' or '{' or '}' or '/' or '%';
 
     /// <summary>读取操作符名称</summary>
     private static String ReadOperatorName(String text, ref Int32 pos)
@@ -315,6 +346,9 @@ public class PdfContentStream
             else break;
         }
         var numStr = text[start..pos];
+        // PDF 数字允许尾随小数点（如 "18."），按整数解析
+        if (numStr.Length > 1 && numStr.EndsWith(".")) numStr = numStr[..^1];
+
         return Single.TryParse(numStr, System.Globalization.NumberStyles.Float,
             System.Globalization.CultureInfo.InvariantCulture, out var f) ? f : 0f;
     }
@@ -401,7 +435,8 @@ public class PdfContentStream
 }
 
 /// <summary>PDF 文本操作数（用于内容流中标记文本内容）</summary>
-internal class PdfTextOperand
+public class PdfTextOperand
 {
+    /// <summary>文本内容</summary>
     public String Value { get; set; } = String.Empty;
 }
