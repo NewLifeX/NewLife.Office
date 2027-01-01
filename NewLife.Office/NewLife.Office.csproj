@@ -51,7 +51,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="NewLife.Core" Version="12.1.2026.1201" />
+    <PackageReference Include="NewLife.Core" Version="12.2.2027.101" />
   </ItemGroup>
 
   <ItemGroup>
