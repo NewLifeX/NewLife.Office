@@ -18,7 +18,7 @@
 ### 依赖更新
 - **NewLife.Core**：升级至 12.2.2027.101（正式版）
 - **NPOI**：测试工程升级至 2.8.2（正式版）
-- **NewLife.Imaging**：1.0.2026.1209（正式版，渲染扩展自 SkiaSharp 切换后的直接依赖）
+- **NewLife.Imaging**：升级至 1.1.2027.101（正式版，渲染扩展自 SkiaSharp 切换后的直接依赖）
 - **其余依赖**：Microsoft.SourceLink.GitHub 11.0.101、System.Text.Encoding.CodePages 11.0.1、NewLife.UnitTest 1.2.2026.1201、Microsoft.Extensions.DependencyInjection 11.0.1、Microsoft.NET.Test.Sdk 18.13.0、xunit 2.9.3、xunit.runner.visualstudio 4.0.2、DocumentFormat.OpenXml 3.5.1、BenchmarkDotNet 0.15.8 均已核对为最新正式版
 
 ---
