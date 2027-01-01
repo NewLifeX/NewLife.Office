@@ -5,7 +5,7 @@
     <Description>Rendering extension for NewLife.Office, providing document page to image rendering, image processing, watermark overlay and QR code generation, powered by NewLife.Imaging for pure managed cross-platform 2D graphics.</Description>
     <Company>新生命开发团队</Company>
     <Copyright>©2002-2027 NewLife</Copyright>
-    <VersionPrefix>1.0</VersionPrefix>
+    <VersionPrefix>1.1</VersionPrefix>
     <VersionSuffix>$([System.DateTime]::Now.ToString(`yyyy.MMdd`))</VersionSuffix>
     <Version>$(VersionPrefix).$(VersionSuffix)</Version>
     <FileVersion>$(Version)</FileVersion>
@@ -31,7 +31,7 @@
     <RepositoryUrl>https://github.com/NewLifeX/NewLife.Office</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageTags>新生命团队;X组件;NewLife;$(AssemblyName);Office;Rendering;PDF;Word;PPT;Markdown;Image;Imaging;Localization;AOT</PackageTags>
-    <PackageReleaseNotes>渲染底层由 SkiaSharp 切换为 NewLife.Imaging 纯托管实现，去除原生依赖并支持 NativeAOT；新增 net8.0 目标；TextRenderer/QrCodeRenderer 颜色参数改为 ImageColor</PackageReleaseNotes>
+    <PackageReleaseNotes>渲染底层由 SkiaSharp 切换为 NewLife.Imaging 纯托管实现，去除原生库依赖；新增 net8.0 目标并开启 AOT 兼容分析；新增字体提供器按文本覆盖度选择字体并支持内置位图字形降级；图片、文字与二维码渲染统一到纯托管管线；依赖 NewLife.Imaging 1.0.2026.1209 正式版</PackageReleaseNotes>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>

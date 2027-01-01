@@ -1,5 +1,28 @@
 # NewLife.Office 版本更新记录
 
+## v1.7.2027.0101 (2027-01-01)
+
+### 渲染扩展
+- **纯托管渲染**：`NewLife.Office.Rendering` 底层由 SkiaSharp 切换为 NewLife.Imaging，去除原生库依赖，支持跨平台与 NativeAOT
+- **字体与二维码**：新增字体提供器按文本覆盖度选择字体，无可用字体时降级内置位图字形；图片处理、文字与二维码渲染统一到纯托管管线
+- **目标框架**：渲染扩展新增 `net8.0` 目标并开启 AOT 兼容分析，纳入 AOT 冒烟防线
+
+### PDF 解析与渲染修复
+- **内容流操作符**：修复 `PdfContentStream` 解析后未登记操作符，导致渲染管线遍历操作符为空、PDF 文字渲染空白的问题
+- **操作数解析**：补齐名称对象（如 `/F1`）操作数解析，并还原尾随小数点数字
+- **页级内容定位**：新增 `PdfPageContentLocator`，按 xref 与页对象字典提取指定页内容流并按 Filter 解压；`PdfTextOperand` 改为公开
+
+### 文档与协作
+- **说明同步**：多语言 README 与架构、需求文档同步渲染扩展改用 NewLife.Imaging 纯托管实现的描述，更新生态版图与功能清单
+
+### 依赖更新
+- **NewLife.Core**：升级至 12.2.2027.101（正式版）
+- **NPOI**：测试工程升级至 2.8.2（正式版）
+- **NewLife.Imaging**：1.0.2026.1209（正式版，渲染扩展自 SkiaSharp 切换后的直接依赖）
+- **其余依赖**：Microsoft.SourceLink.GitHub 11.0.101、System.Text.Encoding.CodePages 11.0.1、NewLife.UnitTest 1.2.2026.1201、Microsoft.Extensions.DependencyInjection 11.0.1、Microsoft.NET.Test.Sdk 18.13.0、xunit 2.9.3、xunit.runner.visualstudio 4.0.2、DocumentFormat.OpenXml 3.5.1、BenchmarkDotNet 0.15.8 均已核对为最新正式版
+
+---
+
 ## v1.6.2026.1201 (2026-12-01)
 
 ### 表格数据分析（ExcelDataFrame）

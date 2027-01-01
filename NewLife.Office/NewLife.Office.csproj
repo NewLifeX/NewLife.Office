@@ -5,7 +5,7 @@
     <Description>Office automation library supporting read/write, template filling and format conversion for Excel (xlsx/xls), Word (docx/doc), PowerPoint (pptx/ppt), PDF, Markdown, RTF, ODS, Email (eml/msg), iCalendar, vCard, EPUB and XPS, with zero external dependencies and an MIT license.</Description>
     <Company>新生命开发团队</Company>
     <Copyright>©2002-2027 NewLife</Copyright>
-    <VersionPrefix>1.6</VersionPrefix>
+    <VersionPrefix>1.7</VersionPrefix>
     <VersionSuffix>$([System.DateTime]::Now.ToString(`yyyy.MMdd`))</VersionSuffix>
     <Version>$(VersionPrefix).$(VersionSuffix)</Version>
     <FileVersion>$(Version)</FileVersion>
@@ -34,7 +34,7 @@
     <RepositoryUrl>https://github.com/NewLifeX/NewLife.Office</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageTags>新生命团队;X组件;NewLife;Office;Excel;Word;PowerPoint;PDF;Markdown;CSV;DataFrame;DataAnalysis;Localization;AOT;$(AssemblyName)</PackageTags>
-    <PackageReleaseNotes>新增 ExcelDataFrame 表格分析（筛选/分组汇总/关联/透视/交叉表/相关系数/重采样/滚动统计）与 CSV 桥接；新增 Word 编辑底座与构建 API（图片、批注、样式、修订、域与目录、多节页眉页脚）；新增四格式 AI 操作接口与统一工具层；加固不可信文档解析并修复 XSS/注入类问题；PDF 加密与签名对齐标准，修复 PDF ToUnicode、XLSX core.xml 命名空间、SetCellFormat 生效等兼容问题；目标框架新增 net11.0</PackageReleaseNotes>
+    <PackageReleaseNotes>新增 PdfPageContentLocator 页级内容流定位与 PdfTextOperand 公开访问；修复 PDF 内容流未登记操作符导致渲染文字空白的问题；补齐名称对象与尾随小数点操作数解析；依赖升级至 NewLife.Core 12.2.2027.101 正式版</PackageReleaseNotes>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>

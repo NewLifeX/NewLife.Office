@@ -26,7 +26,7 @@
     <Authors>$(Company)</Authors>
     <Description>NewLife.Office 命令行工具（office）：办公文档转 Markdown、结构快照、锚点补丁与 MCP 服务端，供 AI/Agent 直接调用</Description>
     <PackageTags>NewLife;Office;CLI;dotnet-tool;MCP;Agent;Markdown;Excel;Word;PowerPoint;PDF</PackageTags>
-    <PackageReleaseNotes>支持安装为 .NET 全局工具与单文件分发，命令名统一为 office；新增 read 读取文档结构快照、apply 应用 JSON 补丁、mcp 启动 MCP stdio 服务端；相对路径按工作目录解析；修订与失败告警可输出；依赖升级至 NewLife.Core 12.1 与 System.Text.Encoding.CodePages 11.0 正式版</PackageReleaseNotes>
+    <PackageReleaseNotes>依赖升级至 NewLife.Core 12.2.2027.101 正式版；系统编码依赖 System.Text.Encoding.CodePages 核对为最新正式版 11.0.1；同步主包 PDF 内容流解析修复与页级内容定位能力</PackageReleaseNotes>
     <RepositoryUrl>https://github.com/NewLifeX/NewLife.Office</RepositoryUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
 
