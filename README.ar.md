@@ -258,6 +258,6 @@ var rows = reader.ReadRows("Data").ToList();
 
 ## الترخيص
 
-MIT License © 2002-2026 فريق NewLife
+MIT License © 2002-2027 فريق NewLife
 
 [GitHub](https://github.com/NewLifeX/NewLife.Office) | [Website](https://newlifex.com)
